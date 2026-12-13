@@ -1,12 +1,12 @@
 {
- "version": "2.6.4",
- "date": "2026-12-13T15:50:55.272Z",
+ "version": "2.6.5",
+ "date": "2026-12-13T16:12:29.242Z",
  "minShell": 2,
- "notes": "Songbook open to everyone (Settings → Team songbook): phones read the songs with no password. Song team: a 12-digit team code opens Lead live, Add and Correct; each person adds songs with their own 4-digit PIN, shown ✓ with their name in the Inbox. Lead live is signed, so only the desk and team phones can put songs on everyone's Live screen.",
+ "notes": "Second church computer: Settings → Team songbook now shows the songbook as open, and asks once for the team code to show the people, check who sent songs and sign Lead live. A computer that doesn't know the team code can no longer change the Lead live key.",
  "update": {
-  "name": "update-2.6.4.zip",
-  "size": 3197515,
-  "sha256": "fd0617a4ebe6fb23acb6991393ac03e6dee20e3ee0627e5680b1abc7f673bc6a"
+  "name": "update-2.6.5.zip",
+  "size": 3199221,
+  "sha256": "4c306548466734a7970d66fad1510bda5dc1d20a58f9ccd0eb3e67d16f295300"
  },
  "library": {
   "name": "church-library-26.1213.2135.rwpack",
