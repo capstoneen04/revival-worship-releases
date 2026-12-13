@@ -1,6 +1,7 @@
 // Team songbook (media team testers): add a song by typing or from a photo, suggest corrections.
 // Songs go to the church's private "song inbox" on GitHub; the media desk approves them and publishes the library.
 import { makeSong } from "./song-import.js";
+import { senderAuth } from "./teampin.js";
 import { textToSections, sectionsToText } from "./song-text.js";
 import { romanize, capitalizeLines } from "./translit.js";
 
@@ -60,7 +61,7 @@ export function init(app) {
   }
   // Lead live: no laptop needed — tap verses, every phone's ● Live tab follows (the media desk wins while it is sending)
   async function lead(song, lang, list, index) {
-    if (!pref("name", "")) return setup(() => lead(song, lang, list, index));
+    { const n = await need(false); if (n.code || n.name) return setup(() => lead(song, lang, list, index)); }
     loadTeamWaiting();
     const { openLead } = await import("./lead.js");
     openLead({ kv, esc, songs: app.songs, find: app.find, lists: app.lists, search: app.search, song, lang, list, index, stripChords: app.stripChords, sectionColor: app.sectionColor, by: pref("name", "") });
@@ -95,20 +96,49 @@ export function init(app) {
   }
 
   // ---------- who am I ----------
-  function setup(then) {
-    const box = screen(`<h2>Team songbook</h2>
-      <p class="hint">For the media team testers. Songs you add are sent to the media desk; after approval they reach every computer and phone.</p>
-      <label>Your name</label><input id="t-name" value="${esc(pref("name", ""))}" placeholder="e.g. Br. Enoch">
-      <label>Team key (from the media team)</label><input id="t-key" type="password" placeholder="github_pat_…" autocomplete="off">
-      <div class="hint">The key lets this phone send songs to the church's private song inbox. Keep it to yourself.</div>
+  // what this phone still needs: the team code (for any team feature); for adding songs, the person's own PIN
+  async function need(forAdd) {
+    const key = await kv.get("team-key"), me = await kv.get("team-person"), people = (await kv.get("team-people")) || [];
+    return { code: !key, pin: forAdd && !me && people.length > 0, name: !me && !pref("name", "") && !(forAdd && people.length > 0) };
+  }
+  async function setup(then, forAdd = false) {
+    const n = await need(forAdd);
+    const box = screen(`<h2>Song team</h2>
+      <p class="hint">For the song and media team. Songs you add go to the media desk; after approval they reach every computer and phone.</p>
+      <div id="t-coderow" ${n.code ? "" : "hidden"}><label>Team code (12 digits, from the media team)</label><input id="t-code" type="text" inputmode="numeric" autocomplete="off" placeholder="0000 0000 0000" style="letter-spacing:.1em">
+      <div class="hint">Typed once on this phone. It opens Lead live, Add and Correct. <a href="#" id="t-usekey">I was given a key instead</a></div></div>
+      <div id="t-keyrow" hidden><label>Team key (from the media team)</label><input id="t-key" type="password" placeholder="github_pat_…" autocomplete="off">
+      <div class="hint">The key lets this phone send songs to the church's private song inbox. Keep it to yourself.</div></div>
+      <div id="t-pinrow" ${n.pin || n.code ? "" : "hidden"}><label>Your PIN (4 digits, from the media desk)</label><input id="t-pin" type="text" inputmode="numeric" autocomplete="off" placeholder="0000" style="letter-spacing:.2em;max-width:140px">
+      <div class="hint">Your own PIN says who sends each song. ${forAdd ? "" : "Only needed to add or correct songs — leave it empty to lead only."}</div></div>
+      <div id="t-namerow" ${n.name ? "" : "hidden"}><label>Your name</label><input id="t-name" value="${esc(pref("name", ""))}" placeholder="e.g. Br. Enoch"></div>
       <div class="bar"><button class="pbtn" id="t-x">Cancel</button><button class="pbtn pri" id="t-ok">Save</button></div><div class="ocrst" id="t-st"></div>`);
-    box.querySelector("#t-x").onclick = () => box.remove();
-    box.querySelector("#t-ok").onclick = async () => {
-      const name = box.querySelector("#t-name").value.trim(), key = box.querySelector("#t-key").value.trim() || await kv.get("team-key");
-      if (!name || !key) { box.querySelector("#t-st").textContent = "Enter your name and the team key."; return; }
-      box.querySelector("#t-st").textContent = "Checking the key…";
-      try { await gh("GET", `/repos/${INBOX()}`, null, key); } catch (e) { box.querySelector("#t-st").textContent = e.message; return; }
-      setPref("name", name); await kv.set("team-key", key); box.remove(); teambar(); loadTeamWaiting(); then?.();
+    const q = (x) => box.querySelector(x), st = q("#t-st");
+    q("#t-x").onclick = () => box.remove();
+    q("#t-usekey").onclick = (e) => { e.preventDefault(); q("#t-coderow").hidden = true; q("#t-keyrow").hidden = false; q("#t-namerow").hidden = false; };
+    const code = q("#t-code"); code.oninput = () => { code.value = code.value.replace(/\D/g, "").slice(0, 12).replace(/(\d{4})(?=\d)/g, "$1 "); };
+    const pin = q("#t-pin"); pin.oninput = () => { pin.value = pin.value.replace(/\D/g, "").slice(0, 4); };
+    q("#t-ok").onclick = async () => {
+      const tp = await import("./teampin.js");
+      if (!q("#t-keyrow").hidden) {                                                            // the older way: a pasted key
+        const key = q("#t-key").value.trim(), name = q("#t-name").value.trim();
+        if (!key || !name) { st.textContent = "Enter your name and the team key."; return; }
+        st.textContent = "Checking the key…";
+        try { await gh("GET", `/repos/${INBOX()}`, null, key); } catch (e) { st.textContent = e.message; return; }
+        setPref("name", name); await kv.set("team-key", key); box.remove(); teambar(); loadTeamWaiting(); then?.(); return;
+      }
+      if (!q("#t-coderow").hidden) {
+        if (!code.value) { st.textContent = "Type the team code."; return; }
+        st.textContent = "Checking the code…"; const r = await tp.unlockTeam(kv, code.value);
+        if (!r.ok) { st.textContent = r.error; return; }
+        try { localStorage.setItem("sb-apk-team", "1"); } catch { }
+      }
+      if (pin.value) {
+        const r = await tp.whoIs(kv, pin.value); if (!r.ok) { st.textContent = r.error; return; }
+        setPref("name", r.person.name);
+      } else if (forAdd && (await need(true)).pin) { st.textContent = "Type your 4-digit PIN to add songs."; return; }
+      if (!q("#t-namerow").hidden) { const name = q("#t-name").value.trim(); if (!name && !(await kv.get("team-person"))) { st.textContent = "Enter your name."; return; } if (name) setPref("name", name); }
+      box.remove(); teambar(); loadTeamWaiting(); then?.();
     };
   }
   async function gh(method, url, body, key) {
@@ -130,7 +160,9 @@ export function init(app) {
           if (cur.ok) sha = (await cur.json()).sha;
           else { const dec = await fetch(`${API()}/repos/${INBOX()}/contents/decisions/${q.id}.json`, { headers: { authorization: "Bearer " + await kv.get("team-key") }, cache: "no-store" }); if (dec.ok) { q.id = sid(); q.kind = "edit"; } }
         }
-        await gh("PUT", `/repos/${INBOX()}/contents/inbox/${q.id}.json`, { ...(sha ? { sha } : {}), message: `${{ new: "New song", edit: "Correction", setlist: "Set list" }[q.kind]}: ${q.song.title} (${q.by})`, content: b64(JSON.stringify({ v: 1, kind: q.kind, song: q.song, setlist: q.setlist, by: q.by, at: q.at, note: q.note }, null, 1)) });
+        const me = await kv.get("team-person");                   // signed with my PIN: the desk shows ✓ and my name
+        if (me) { q.by = me.name; q.pid = me.id; q.auth = await senderAuth(me, q.id); } else { delete q.pid; delete q.auth; }
+        await gh("PUT", `/repos/${INBOX()}/contents/inbox/${q.id}.json`, { ...(sha ? { sha } : {}), message: `${{ new: "New song", edit: "Correction", setlist: "Set list" }[q.kind]}: ${q.song.title} (${q.by})`, content: b64(JSON.stringify({ v: 1, kind: q.kind, song: q.song, setlist: q.setlist, by: q.by, pid: q.pid, auth: q.auth, at: q.at, note: q.note }, null, 1)) });
         q.state = "sent"; delete q.update; changed = true;
       } catch (e) { console.warn(e); break; }
     }
@@ -142,7 +174,7 @@ export function init(app) {
   function screen(html) { const d = document.createElement("div"); d.className = "tm"; d.innerHTML = `<div class="in">${html}</div>`; document.body.appendChild(d); return d; }
 
   async function editor(edit) {
-    if (!(await kv.get("team-key")) || !pref("name", "")) return setup(() => editor(edit));
+    { const n = await need(true); if (n.code || n.pin || n.name) return setup(() => editor(edit), true); }
     const song = edit?.song, lang = edit?.lang;
     const v = song ? song.versions[lang] : null;
     const books = song?.books?.[0];
@@ -232,12 +264,12 @@ export function init(app) {
       rejected: `not added${x.decision?.reason ? " — " + esc(x.decision.reason) + (x.decision.book ? " (" + esc(x.decision.book) + ")" : "") : ""}` }[x.state] || x.state);
     const list = queue.slice().reverse();
     const box = screen(`<button class="back" id="t-back">‹ Back</button><h2>My songs for the media team</h2>
-      <div class="hint">Signed in as <b>${esc(pref("name", "—"))}</b> · <a href="#" id="t-who">change</a></div>
+      <div class="hint">Sending as <b>${esc(pref("name", "—"))}</b> · <a href="#" id="t-who">not you?</a></div>
       ${list.map(x => `<div class="mine"><b>${esc(x.song.title)}</b><span class="hint">${{ new: "New song", edit: "Correction", setlist: "Set list" }[x.kind]} · ${new Date(x.at).toLocaleString()} · ${label(x)}</span>
         <div><button class="ib" data-del="${x.id}">${x.state === "queued" ? "Delete" : "Remove from list"}</button></div></div>`).join("") || `<p class="hint">Nothing yet. Tap ＋ Add to send a song.</p>`}
       <div class="bar"><button class="pbtn" id="t-retry">Send now</button></div>`);
     box.querySelector("#t-back").onclick = () => box.remove();
-    box.querySelector("#t-who").onclick = (e) => { e.preventDefault(); box.remove(); setup(); };
+    box.querySelector("#t-who").onclick = async (e) => { e.preventDefault(); box.remove(); await kv.set("team-person", null); setup(null, true); };
     box.querySelector("#t-retry").onclick = async () => { await flush(); box.remove(); mine(); };
     box.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => { queue = queue.filter(x => x.id !== b.dataset.del); await save(); box.remove(); mine(); });
   }
@@ -247,7 +279,7 @@ export function init(app) {
   const api = {
     // a song leader's list → the media desk adds it to that day's service
     async sendList(l) {
-      if (!(await kv.get("team-key")) || !pref("name", "")) { setup(() => api.sendList(l)); return false; }
+      { const n = await need(false); if (n.code || n.name) { setup(() => api.sendList(l)); return false; } }
       const now = new Date().toISOString();
       const setlist = { id: l.id, title: l.title, date: l.date, items: l.items.map(x => ({ songId: x.songId, key: x.key || "", note: x.note || "" })) };
       const waiting = queue.find(x => x.kind === "setlist" && x.setlist?.id === l.id && (x.state === "queued" || x.state === "sent"));

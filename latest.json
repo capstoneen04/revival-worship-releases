@@ -1,12 +1,12 @@
 {
- "version": "2.6.3",
- "date": "2026-12-13T02:01:56.791Z",
+ "version": "2.6.4",
+ "date": "2026-12-13T15:50:55.272Z",
  "minShell": 2,
- "notes": "Bible verses in English + Hindi now show whole on one slide (text shrinks to fit). Only the few very long verses split, at a comma or semicolon, marked (1/2).",
+ "notes": "Songbook open to everyone (Settings → Team songbook): phones read the songs with no password. Song team: a 12-digit team code opens Lead live, Add and Correct; each person adds songs with their own 4-digit PIN, shown ✓ with their name in the Inbox. Lead live is signed, so only the desk and team phones can put songs on everyone's Live screen.",
  "update": {
-  "name": "update-2.6.3.zip",
-  "size": 3190254,
-  "sha256": "506fb671c85d604de9194bd74e42737a449efd5f2da13d1820a8abf5015a7f63"
+  "name": "update-2.6.4.zip",
+  "size": 3197515,
+  "sha256": "fd0617a4ebe6fb23acb6991393ac03e6dee20e3ee0627e5680b1abc7f673bc6a"
  },
  "library": {
   "name": "church-library-26.1122.2001.rwpack",

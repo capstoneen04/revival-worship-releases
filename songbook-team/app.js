@@ -4,6 +4,7 @@
 import { SongIndex, LANG_NAMES, TABS, inTab, tabVersion, visibleBooks } from "./search.js";
 import { chordSegments, hasChords, stripChords, sectionColor, transposeKey } from "./chords.js";
 import { initLists } from "./lists.js";
+import { normalizeCode, groups4, teamPackArrived } from "./teampin.js";
 
 const RAW = "https://raw.githubusercontent.com/capstoneen04/revival-worship-releases/main/";
 const $ = (id) => document.getElementById(id);
@@ -32,6 +33,8 @@ async function fetchPack() {
   if (lib.sha256) { const h = [...new Uint8Array(await crypto.subtle.digest("SHA-256", buf))].map(b => b.toString(16).padStart(2, "0")).join(""); if (h !== lib.sha256) throw new Error("Download was damaged — try again"); }
   return { buf, version: lib.version };
 }
+// "d12" in latest.json = the library opens with a 12-digit church code (says nothing about the code itself)
+async function codeHint() { try { return (await getJson("latest.json")).json.library?.code || ""; } catch { return ""; } }
 function splitPack(buf) {
   const head = new TextDecoder().decode(buf.slice(0, MAGIC.length)); if (head !== MAGIC) throw new Error("Not a church library file");
   const nl = buf.indexOf(10, MAGIC.length);
@@ -40,7 +43,7 @@ function splitPack(buf) {
 const b64 = (s) => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 async function deriveKey(password, header) {
   const [, N, r, p] = (header.kdf || "scrypt-32768-8-1").split("-").map(Number);
-  const pw = new TextEncoder().encode(password.normalize("NFC"));
+  const pw = new TextEncoder().encode(normalizeCode(password));
   return new Uint8Array(await window.scrypt.scrypt(pw, b64(header.salt), N, r, p, 32));
 }
 async function decrypt(buf, keyBytes) {
@@ -51,7 +54,16 @@ async function decrypt(buf, keyBytes) {
   const json = await new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
   const files = JSON.parse(json).files || {};
   if (!files["songs.json"]) throw new Error("No songs in this library");
+  // the song team's file travels with the songs (it stays locked until someone types the team code)
+  const st = await teamPackArrived(kv, files["team.json"] ? new TextDecoder().decode(b64(files["team.json"])) : "");
+  if (st === "changed") teamPinChanged();
+  // public half of the Lead live key: live songs nobody from the team signed are ignored
+  try { const lj = files["live.json"] ? JSON.parse(new TextDecoder().decode(b64(files["live.json"]))) : null; await kv.set("live-pub", lj?.pub || null); } catch { }
   return new TextDecoder().decode(b64(files["songs.json"]));
+}
+function teamPinChanged() {
+  try { localStorage.removeItem("sb-apk-team"); } catch { }
+  setTimeout(() => { const n = $("note"); if (n) n.insertAdjacentHTML("afterbegin", `<div style="color:var(--ink);margin-bottom:8px"><b>The team code was changed.</b> Team features are off on this phone until you type the new code${window.RW_APK ? " (⋮ → Song team)" : ""}.</div>`); hooks?.pinChanged?.(); }, 600);
 }
 
 const cmpV = (a, b) => { const x = String(a || 0).split(".").map(Number), y = String(b || 0).split(".").map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); return 0; };
@@ -62,10 +74,27 @@ document.documentElement.style.setProperty("--zoom", zoom);
 const th = pref("theme", ""); if (th) document.documentElement.dataset.theme = th;
 $("theme").onclick = () => { const cur = document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); const n = cur === "dark" ? "light" : "dark"; document.documentElement.dataset.theme = n; setPref("theme", n); };
 
+// An open library (the desk chose "Open the songbook to everyone") needs no password: the apps know its built-in key.
+const OPEN_PASSWORD = "revival-church-mumbai-open-songbook-1";
+async function openFree(buf) { const { header } = splitPack(buf); if (!header.open) return null; const key = await deriveKey(OPEN_PASSWORD, header); return { key, text: await decrypt(buf, key) }; }
+
 async function boot() {
   const saved = await kv.get("songs");
   if (saved) { show(saved.text, saved.version); refresh(saved.version); return; }
+  // first start: an open library downloads and opens by itself
+  try {
+    const { json } = await getJson("latest.json");
+    if (json.library?.open) {
+      $("gate").hidden = false; $("gb").disabled = true; $("gb").textContent = "Downloading the songs…"; $("pw").hidden = true; $("gh").textContent = "Revival Church Mumbai · getting the songs (once; after this the songbook works offline)…";
+      const { buf, version } = await fetchPack(); const o = await openFree(buf);
+      if (o) { await kv.set("key", o.key); await kv.set("songs", { text: o.text, version }); $("gate").hidden = true; show(o.text, version); return; }
+    }
+  } catch (err) { $("pw").hidden = false; $("gb").disabled = false; $("gb").textContent = "Try again"; $("gh").textContent = "Revival Church Mumbai."; $("ge").textContent = err.message === "offline" ? "No internet — connect once to download the songs." : err.message; $("gf").onsubmit = (e) => { e.preventDefault(); location.reload(); }; $("gate").hidden = false; $("pw").hidden = true; return; }
+  $("pw").hidden = false; $("gb").disabled = false; $("gb").textContent = "Open the songbook";
   $("gate").hidden = false;
+  // 12-digit church code: number pad, shown as 0000 0000 0000 (a library still on a word password keeps the plain box)
+  const pwBox = $("pw"), asCode = () => { pwBox.type = "text"; pwBox.inputMode = "numeric"; pwBox.autocomplete = "off"; pwBox.placeholder = "0000 0000 0000"; pwBox.style.letterSpacing = ".1em"; pwBox.oninput = () => { pwBox.value = groups4(pwBox.value); }; $("gh").textContent = "Type the church code (12 digits) once — ask the media team if you don't have it."; };
+  codeHint().then(h => { if (h === "d12" && !pwBox.value) asCode(); });
   $("gf").onsubmit = async (e) => {
     e.preventDefault(); $("ge").textContent = ""; const pw = $("pw").value; if (!pw) return;
     $("gb").disabled = true; $("gb").textContent = "Downloading the songs…";
@@ -76,7 +105,7 @@ async function boot() {
       const text = await decrypt(buf, key);
       await kv.set("key", key); await kv.set("songs", { text, version });
       $("gate").hidden = true; show(text, version);
-    } catch (err) { $("ge").textContent = err.message === "offline" ? "No internet — connect once to download the songs." : err.message; }
+    } catch (err) { $("ge").textContent = err.message === "offline" ? "No internet — connect once to download the songs." : err.message === "Wrong password" && pwBox.inputMode === "numeric" ? "That code is not right — check the 12 digits." : err.message; }
     $("gb").disabled = false; $("gb").textContent = "Open the songbook";
   };
 }
@@ -85,16 +114,22 @@ async function refresh(have) {                       // new songs from the media
     const { json } = await getJson("latest.json"); const v = json.library?.version; if (!v || cmpV(v, have) <= 0) return;   // never go back to an older (cached) library
     const key = await kv.get("key"); if (!key) return;
     const { buf, version } = await fetchPack();
-    let text; try { text = await decrypt(buf, key); } catch { return newPassword(buf, version); }   // the church library password was changed
+    let text; try { text = await decrypt(buf, key); } catch {
+      const o = await openFree(buf).catch(() => null);                                   // the desk opened the songbook to everyone
+      if (!o) return newPassword(buf, version);                                          // the church library password was changed
+      await kv.set("key", o.key); text = o.text;
+    }
     await kv.set("songs", { text, version }); show(text, version, true);
   } catch { }
 }
 function newPassword(buf, version) {
-  const n = $("note"); n.innerHTML = `<b>New songs are waiting.</b> The songbook password was changed — enter the new one:<br><input id="np" type="password" placeholder="New password" style="margin:8px 0;max-width:260px;height:40px;text-align:center"> <button class="ib" id="npb">Unlock</button> <span id="npe"></span>`;
+  const d12 = splitPack(buf).header.code === "d12";
+  const n = $("note"); n.innerHTML = `<b>New songs are waiting.</b> ${d12 ? "The church code was changed — type the new 12-digit code:" : "The songbook password was changed — enter the new one:"}<br><input id="np" ${d12 ? 'type="text" inputmode="numeric" autocomplete="off" placeholder="0000 0000 0000"' : 'type="password" placeholder="New password"'} style="margin:8px 0;max-width:260px;height:40px;text-align:center"> <button class="ib" id="npb">Unlock</button> <span id="npe"></span>`;
   n.style.color = "var(--ink)";
+  if (d12) $("np").oninput = () => { $("np").value = groups4($("np").value); };
   $("npb").onclick = async () => {
     try { const key = await deriveKey($("np").value, splitPack(buf).header); const text = await decrypt(buf, key); await kv.set("key", key); await kv.set("songs", { text, version }); n.style.color = ""; show(text, version, true); }
-    catch (e) { $("npe").textContent = e.message; }
+    catch (e) { $("npe").textContent = e.message === "Wrong password" && d12 ? "That code is not right" : e.message; }
   };
 }
 
@@ -161,7 +196,7 @@ const lists = initLists({ kv, esc, songs: () => songs, find: (id) => idx?.byId.g
 $("lists").onclick = () => lists.openLists();
 $("live").onclick = () => import("./live.js").then(m => m.openLive({ kv, esc, songs: () => songs, sectionColor, stripChords }));
 if (location.hash === "#live") setTimeout(() => songs.length && $("live").click(), 300);
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => { });
+if (!window.RW_APK && "serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => { });
 // team songbook (media team testers only): add songs, photo → text, corrections → song inbox
 if (window.RW_TEAM) import("./team.js").then(m => { hooks = m.init({ kv, esc, $, songs: () => songs, setPending: (p) => { pending = p; if (idx) { rebuild(); render(); } }, open: (id) => open(id),
     search: (q) => idx ? idx.search(q, { limit: 20 }) : [], find: (id) => idx?.byId.get(id)?.song, lists: () => lists, sectionColor, stripChords, library: async () => (await kv.get("songs")) || null,

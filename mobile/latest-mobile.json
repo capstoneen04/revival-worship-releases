@@ -1,9 +1,9 @@
 {
-  "version": "0.5.0",
-  "versionCode": 10,
-  "file": "RevivalChurchLive-0.5.0.apk",
-  "sha256": "b2e5447e1dd78be7c16f5569fc64357f2f17a62b9a635444d0eef490f60a862e",
+  "version": "0.5.1",
+  "versionCode": 11,
+  "file": "RevivalChurchLive-0.5.1.apk",
+  "sha256": "3a27c4d6049c0813e4508fe4f164ad0378ba270d0b269b8503ece03da4a30283",
   "size": 33118484,
-  "notes": "Song language tabs (English / हिंदी / Hinglish / मराठी); merged copies and Portuguese/Spanish songs hidden; English songs by number.",
+  "notes": "Opens the church songbook without a password once the media desk has opened it to everyone (Graphics → Songs → Get the songs), and takes newer songs by itself once per start.",
   "cert": "c90d876e9525c095caef37e357766b71e1b7bcdafcc8a9dbdef70e8a6436df68"
 }

@@ -1,4 +1,5 @@
 // Live tab: follow the song / Bible verse that the media desk is projecting.
+import { signText, verifyText } from "./teampin.js";
 // The desk sends it (locked with the church library key) through the ntfy.sh relay; this phone unlocks it with the same key.
 const RELAY = () => { try { return localStorage.getItem("sb-relay") || "https://ntfy.sh"; } catch { return "https://ntfy.sh"; } };
 const hex = (b) => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
@@ -16,13 +17,20 @@ export async function liveChannel(kv) {
     async decrypt(b64) {
       const raw = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
       const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: raw.slice(0, 12) }, aes, raw.slice(12));
-      return JSON.parse(new TextDecoder().decode(plain));
+      const p = JSON.parse(new TextDecoder().decode(plain));
+      // the songbook is open to read, so anyone could post here: only the desk and team phones (signed) count
+      const pub = await kv.get("live-pub");
+      if (pub) { const { sg, ...rest } = p; if (!sg || !(await verifyText(pub, JSON.stringify(rest), sg))) throw new Error("not signed by the team"); }
+      return p;
     },
     async send(payload) {                         // same size rule as the desk: relay messages stay under 4 KB
       let p = { ...payload, at: Date.now() };
       const size = () => new TextEncoder().encode(JSON.stringify(p)).length;
       if (size() > 2700) p = { ...p, x2: [] };
       for (let n = 0; n < 20 && size() > 2700 && p.x?.length; n++) p = { ...p, x: p.x.length > 1 ? p.x.slice(0, -1) : [p.x[0].slice(0, 300)] };
+      const priv = await kv.get("team-sign");                     // team phones sign; followers ignore what nobody signed
+      if (!priv) throw new Error("Lead live needs the team code on this phone");
+      p = { ...p, sg: await signText(priv, JSON.stringify(p)) };
       const iv = crypto.getRandomValues(new Uint8Array(12));
       const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, aes, new TextEncoder().encode(JSON.stringify(p))));
       const all = new Uint8Array(12 + ct.length); all.set(iv); all.set(ct, 12);
