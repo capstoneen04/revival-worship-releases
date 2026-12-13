@@ -1,12 +1,12 @@
 {
- "version": "2.6.2",
- "date": "2026-11-22T14:31:38.350Z",
+ "version": "2.6.3",
+ "date": "2026-12-13T02:01:56.791Z",
  "minShell": 2,
- "notes": "2.6.2: one copy of every song — the STLA/TE copies are merged into their STL songs, cut-off titles completed, OB songs carry their OB number and the OB book's key, and archived songs are removed from every app (old set lists still open the right song). Includes 2.6.1: lower third animations.",
+ "notes": "Bible verses in English + Hindi now show whole on one slide (text shrinks to fit). Only the few very long verses split, at a comma or semicolon, marked (1/2).",
  "update": {
-  "name": "update-2.6.2.zip",
-  "size": 3189685,
-  "sha256": "14f72766c57e9d9f594fc4e688a2902d67135c0bf6da63584253e63b577c4b0f"
+  "name": "update-2.6.3.zip",
+  "size": 3190254,
+  "sha256": "506fb671c85d604de9194bd74e42737a449efd5f2da13d1820a8abf5015a7f63"
  },
  "library": {
   "name": "church-library-26.1122.2001.rwpack",
