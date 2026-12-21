@@ -1,12 +1,12 @@
 {
- "version": "2.6.7",
- "date": "2026-12-21T16:13:56.841Z",
+ "version": "2.6.8",
+ "date": "2026-12-21T16:55:07.509Z",
  "minShell": 2,
- "notes": "Songs: a song's title is tidied when it is saved — a number is taken out of the title, and a Hindi song typed with an English title gets its first Hindi line as the title (lyrics are never changed). A Hindi song also gets its automatic Hinglish version. Hinglish → हिंदी knows the newest songs' words.",
+ "notes": "Themes can carry the service details: place, the Worship Split title, announcements and the Ending rows (Join us / Venue). A theme without them shows the Sunday details, so nothing of a convention stays on a normal Sunday.",
  "update": {
-  "name": "update-2.6.7.zip",
-  "size": 3201365,
-  "sha256": "b141896975ff4197a8a45aaf646451e5350512ef85b8e3a4d67db5bd155150d0"
+  "name": "update-2.6.8.zip",
+  "size": 3202418,
+  "sha256": "b4ea177deef66f2815aa0ee426995926ae4919f6069e02477dfad64ad51beb21"
  },
  "library": {
   "name": "church-library-26.1221.1935.rwpack",
