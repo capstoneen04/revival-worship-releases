@@ -9,10 +9,10 @@
   "sha256": "b02b261db18520e75ff09c758a95e8a9e8af69c7a5845f93d6fd2a82d92651fe"
  },
  "library": {
-  "name": "church-library-26.1220.2043.rwpack",
-  "size": 3470653,
-  "sha256": "83358f71c8afffef52a28f6c2d98a805594a5570d395cc41cf673b8ff8fd0dc8",
-  "version": "26.1220.2043",
+  "name": "church-library-26.1221.1131.rwpack",
+  "size": 3483580,
+  "sha256": "091807ebe779a7276abb253e48f6315542ad9dbbc02b0059af7d1ec3e4757ae0",
+  "version": "26.1221.1131",
   "open": 1
  },
  "installers": {}
