@@ -1,12 +1,12 @@
 {
- "version": "2.6.8",
- "date": "2026-12-21T16:55:07.509Z",
+ "version": "3.1.2",
+ "date": "2026-12-28T12:59:35.897Z",
  "minShell": 2,
- "notes": "Themes can carry the service details: place, the Worship Split title, announcements and the Ending rows (Join us / Venue). A theme without them shows the Sunday details, so nothing of a convention stays on a normal Sunday.",
+ "notes": "Run the service from an iPad (Operator page) with a live Video tab; cameras and picture-in-picture on the Produce page; the app no longer changes the sound and warns when it distorts or when the recording stops; Scripture lines are read the way speakers type them; one language for songs on the stream.",
  "update": {
-  "name": "update-2.6.8.zip",
-  "size": 3202418,
-  "sha256": "b4ea177deef66f2815aa0ee426995926ae4919f6069e02477dfad64ad51beb21"
+  "name": "update-3.1.2.zip",
+  "size": 3473588,
+  "sha256": "7aa948440c45bdda7e1e2e1504c8498717b75a8f5990a35aef00b5e497292bbe"
  },
  "library": {
   "name": "church-library-26.1221.1935.rwpack",
